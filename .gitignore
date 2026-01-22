@@ -1,0 +1,11 @@
+*.o
+*.a
+*.so
+*.out
+*.exe
+
+/build
+/bin
+
+.vscode/
+.idea/
