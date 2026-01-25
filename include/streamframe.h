@@ -37,4 +37,6 @@ bool sf_decoder_is_ready(decoder_t *decoder);
 
 int sf_encode(uint8_t type, uint16_t length, uint8_t *payload, uint8_t *output);
 
+void sf_decoder_reset(decoder_t *dec);
+
 #endif

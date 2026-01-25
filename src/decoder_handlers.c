@@ -2,7 +2,7 @@
 
 #include "crc32.h"
 
-void handle_wait_magic(decoder_t *dec, uint8_t byte)
+int handle_wait_magic(decoder_t *dec, uint8_t byte)
 {
 
     // Vérifier si on cherche 0xAA ou 0x55
@@ -36,8 +36,11 @@ void handle_wait_magic(decoder_t *dec, uint8_t byte)
             dec->bytes_received = 0;
         }
     }
+
+    return 0;
 }
-void handle_read_header(decoder_t *dec, uint8_t byte)
+
+int handle_read_header(decoder_t *dec, uint8_t byte)
 {
     // Le header fait 3 bytes
     if (dec->bytes_received == 0)
@@ -63,10 +66,28 @@ void handle_read_header(decoder_t *dec, uint8_t byte)
         dec->length |= byte;
         dec->bytes_left = dec->length;
         dec->bytes_received = 0;
+
+        // Si la taille du payload est plus importante que la taille max, on revient à 0.
+        if (dec->length > MAX_SIZE)
+        {
+            *dec = sf_decoder_init();
+            return -1;
+        }
+        else if (dec->length == 0)
+        {
+            // Si payload vide, on passe direct à la lecture du CRC
+            dec->state = READ_CRC;
+            dec->bytes_left = 4;
+            return 0;
+        }
+
         dec->state = READ_PAYLOAD;
     }
+
+    return 0;
 }
-void handle_read_payload(decoder_t *dec, uint8_t byte)
+
+int handle_read_payload(decoder_t *dec, uint8_t byte)
 {
     dec->frame[3 + dec->bytes_received] = byte;
     dec->payload[dec->bytes_received] = byte;
@@ -79,6 +100,8 @@ void handle_read_payload(decoder_t *dec, uint8_t byte)
         dec->bytes_received = 0;
         dec->bytes_left = 4;
     }
+
+    return 0;
 }
 
 int handle_validate(decoder_t *dec)
@@ -100,11 +123,11 @@ int handle_validate(decoder_t *dec)
     {
         // Erreur de CRC, on ré initialise le decoder
         *dec = sf_decoder_init();
-        return 0;
+        return -1;
     }
 }
 
-void handle_read_crc(decoder_t *dec, uint8_t byte)
+int handle_read_crc(decoder_t *dec, uint8_t byte)
 {
     dec->frame[3 + dec->length + dec->bytes_received] = byte;
     dec->bytes_left--;
@@ -115,6 +138,8 @@ void handle_read_crc(decoder_t *dec, uint8_t byte)
         dec->state = VALIDATE;
         dec->bytes_left = 0;
         dec->bytes_received = 0;
-        handle_validate(dec);
+        return handle_validate(dec);
     }
+
+    return 0;
 }

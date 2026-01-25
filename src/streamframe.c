@@ -13,6 +13,7 @@ decoder_t sf_decoder_init()
 
 int sf_decoder_feed(decoder_t *decoder, uint8_t *data, size_t data_length)
 {
+    int return_int = 0;
     for (size_t i = 0; i < data_length; i++)
     {
         uint8_t byte = data[i];
@@ -20,23 +21,28 @@ int sf_decoder_feed(decoder_t *decoder, uint8_t *data, size_t data_length)
         switch (decoder->state)
         {
         case WAIT_MAGIC:
-            handle_wait_magic(decoder, byte);
+            return_int = handle_wait_magic(decoder, byte);
             break;
         case READ_HEADER:
-            handle_read_header(decoder, byte);
+            return_int = handle_read_header(decoder, byte);
             break;
         case READ_PAYLOAD:
-            handle_read_payload(decoder, byte);
+            return_int = handle_read_payload(decoder, byte);
             break;
         case READ_CRC:
-            handle_read_crc(decoder, byte);
+            return_int = handle_read_crc(decoder, byte);
             break;
         default:
             break;
         }
+
+        if (return_int != 0)
+        {
+            return return_int;
+        }
     }
 
-    return 0;
+    return return_int;
 }
 
 bool sf_decoder_is_ready(decoder_t *decoder)
@@ -77,4 +83,9 @@ int sf_encode(uint8_t type, uint16_t length, uint8_t *payload, uint8_t *output)
     split_uint32(crc_function(&output[2], length + 3), &output[5 + length], &output[5 + length + 1], &output[5 + length + 2], &output[5 + length + 3]);
 
     return length + 9;
+}
+
+void sf_decoder_reset(decoder_t *dec)
+{
+    *dec = sf_decoder_init();
 }
